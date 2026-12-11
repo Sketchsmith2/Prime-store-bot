@@ -155,8 +155,7 @@ def create_single_order_file(order, index=1):
     product['stock'] = len(product['data'])
     save_data(data)
 
-    return filename, filepath, identifier
-
+        return filename, filepath, item_data
 # ============================================================
 # ===== MAIN MENU =====
 # ============================================================
@@ -627,15 +626,28 @@ def admin_approve(call):
     items_delivered = []
     accounts_data = []
 
-    for i in range(1, qty + 1):
-        filename, filepath, item_data = create_single_order_file(order_found, i)
-        if item_data is None:
+        for i in range(1, qty + 1):
+        # Yahan hum direct full item data nikaal rahe hain
+        data = load_data()
+        product = None
+        for p in data['products'][category_key]:
+            if p['name'] == order_found['product']:
+                product = p
+                break
+        
+        if not product or not product.get('data'):
             bot.answer_callback_query(call.id, "❌ Out of stock!", show_alert=True)
             return
+            
+        full_item = product['data'][0] # Poora data uthaya (tokens ke saath)
+        
+        # File banao (single file ke liye)
+        filename, filepath, _ = create_single_order_file(order_found, i)
         if filename is not None:
             files_created.append((filename, filepath))
-        items_delivered.append(item_data)
-        accounts_data.append(item_data)
+            
+        items_delivered.append(full_item.get('mobile', 'ID'))
+        accounts_data.append(full_item) # Bulk file ke liye poora data save karo
 
     if category_key == 'coupons':
         code_list = "\n".join([f"🔑 {c}" for c in items_delivered])
