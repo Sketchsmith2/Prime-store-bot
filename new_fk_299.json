@@ -1,0 +1,56 @@
+import json
+import re
+
+store_file = 'store_data.json'
+new_data_file = 'new_fk_299.json'
+target_category = "FK 299 pe 100 off"
+
+try:
+    # 1. Purana data load karo
+    with open(store_file, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+
+    # 2. Naya data text ki tarah padho
+    with open(new_data_file, 'r', encoding='utf-8') as f:
+        raw_text = f.read()
+
+    # 3. Smart Parsing: File me se saare {} blocks nikaalo
+    new_accounts = []
+    matches = re.findall(r'\{[^{}]*\}', raw_text)
+    for match in matches:
+        try:
+            account = json.loads(match)
+            new_accounts.append(account)
+        except:
+            pass # Kharab block skip kar do
+
+    if not new_accounts:
+        print("❌ Koi valid account nahi mila. Format check karo.")
+        exit()
+
+    print(f"📦 File se {len(new_accounts)} naye accounts nikale gaye.")
+
+    # 4. Target category me add karo
+    updated = False
+    for category in ['coupons', 'json_files']:
+        if category in data['products']:
+            for item in data['products'][category]:
+                if item.get('name', '') == target_category:
+                    if 'data' not in item:
+                        item['data'] = []
+                    
+                    item['data'].extend(new_accounts)
+                    item['stock'] = len(item['data'])
+                    updated = True
+                    print(f"✅ '{target_category}' me accounts add ho gaye!")
+                    print(f"📦 Total naya stock: {item['stock']}")
+
+    if updated:
+        with open(store_file, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2)
+        print("✅ store_data.json successfully update ho gayi!")
+    else:
+        print(f"⚠️ '{target_category}' category nahi mili. Pehle usko add karo.")
+
+except Exception as e:
+    print(f"❌ Error aaya: {e}")
