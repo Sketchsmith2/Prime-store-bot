@@ -625,116 +625,100 @@ def admin_approve(call):
 
     files_created = []
     items_delivered = []
+    accounts_data = []
+
     for i in range(1, qty + 1):
-        filename, filepath, item_id = create_single_order_file(order_found, i)
-        if item_id is None:
+        filename, filepath, item_data = create_single_order_file(order_found, i)
+        if item_data is None:
             bot.answer_callback_query(call.id, "❌ Out of stock!", show_alert=True)
             return
         if filename is not None:
             files_created.append((filename, filepath))
-        items_delivered.append(item_id)
+        items_delivered.append(item_data)
+        accounts_data.append(item_data)
 
     if category_key == 'coupons':
         code_list = "\n".join([f"🔑 {c}" for c in items_delivered])
-
         bot.send_message(
             order_found['user_id'],
-            f"🎉 Payment Successful!\n\n"
-            f"🧾 Order: {order_id}\n\n"
-            f"{code_list}"
+            f"🎉 Payment Successful!\n\n🧾 Order: {order_id}\n\n{code_list}"
         )
-
-        admin_msg = (
-            f"✅ COUPON DELIVERED\n"
-            f"━━━━━━━━━━━━━━\n\n"
-            f"🆔 Order: {order_id}\n"
-            f"👤 User: @{order_found.get('username', 'N/A')}\n"
-            f"📦 Product: {order_found['product']}\n"
-            f"🔢 Qty: {qty}\n\n"
-            f"🔑 Codes Delivered:\n{code_list}\n\n"
-            f"🕐 Time: {get_indian_time()}"
-        )
-        try:
-            bot.send_message(ADMIN_ID, admin_msg)
-        except Exception as e:
-            print(f"❌ Admin notify FAILED: {e}")
-
+        admin_msg = f"✅ COUPON DELIVERED\n🆔 Order: {order_id}\n👤 User: @{order_found.get('username', 'N/A')}\n📦 Product: {order_found['product']}\n🔢 Qty: {qty}\n\n🔑 Codes:\n{code_list}"
+        bot.send_message(ADMIN_ID, admin_msg)
+    
     else:
-        item_list = "\n".join([f"   • {m}" for m in items_delivered])
+        # 🔥 NAYA LOGIC: Agar 10 se zyada hain toh ek hi file bhejo 🔥
+        if qty > 10:
+            # Ek badi file banao jisme saare accounts hon
+            bulk_filename = f"bulk_{order_id}.json"
+            bulk_filepath = os.path.join(JSON_FILES_DIR, bulk_filename)
+            
+            with open(bulk_filepath, 'w') as f:
+                json.dump(accounts_data, f, indent=2)
+                
+            # Customer ko badi file bhejo
+            with open(bulk_filepath, 'rb') as f:
+                bot.send_document(
+                    order_found['user_id'], f,
+                    caption=f"🎁 Your Order File\n🆔 Order: {order_id}\n📦 {order_found['product']}\n🔢 Quantity: {qty}\n\n(All {qty} accounts in one file)"
+                )
+            
+            # Admin ko bhi badi file bhejo
+            with open(bulk_filepath, 'rb') as f:
+                bot.send_document(
+                    ADMIN_ID, f,
+                    caption=f"📄 Delivered to @{order_found.get('username', 'N/A')} (Bulk File)"
+                )
+            
+            # Temp files delete karo
+            os.remove(bulk_filepath)
+            for _, filepath in files_created:
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+                    
+            # Customer ko confirmation message
+            bot.send_message(
+                order_found['user_id'],
+                f"✅ ORDER DELIVERED!\n🆔 Order: {order_id}\n📦 Product: {order_found['product']}\n🔢 Quantity: {qty}\n\nAapko ek hi file me saare {qty} accounts mil gaye hain. Thank you! 🎉"
+            )
 
-        bot.send_message(
-            order_found['user_id'],
-            f"✅ ORDER DELIVERED!\n"
-            f"━━━━━━━━━━━━━━\n\n"
-            f"🆔 Order: {order_id}\n"
-            f"📦 Product: {order_found['product']}\n"
-            f"🔢 Quantity: {qty}\n\n"
-            f"📱 Accounts Delivered:\n{item_list}\n\n"
-            f"Thank you for shopping at Prime Store! 🎉"
-        )
-
-        for filename, filepath in files_created:
-            try:
-                with open(filepath, 'rb') as f:
-                    bot.send_document(
-                        order_found['user_id'],
-                        f,
-                        caption=(
-                            f"🎁 Your Order File\n"
-                            f"━━━━━━━━━━━━━━\n\n"
-                            f"🆔 Order: {order_id}\n"
-                            f"📦 {order_found['product']}\n"
-                            f"📄 File: {filename}\n"
-                            f"🕐 Time: {get_indian_time()}\n\n"
-                            f"Thank you! 🎉"
-                        )
-                    )
-            except Exception as e:
-                print(f"File send error: {e}")
-
-        admin_msg = (
-            f"✅ ORDER DELIVERED\n"
-            f"━━━━━━━━━━━━━━\n\n"
-            f"🆔 Order: {order_id}\n"
-            f"👤 User: @{order_found.get('username', 'N/A')}\n"
-            f"📦 Product: {order_found['product']}\n"
-            f"🔢 Qty: {qty}\n\n"
-            f"📱 Accounts Delivered:\n{item_list}\n\n"
-            f"🕐 Time: {get_indian_time()}"
-        )
-        try:
-            bot.send_message(ADMIN_ID, admin_msg)
-        except Exception as e:
-            print(f"❌ Admin notify FAILED: {e}")
-
-        for filename, filepath in files_created:
-            if os.path.exists(filepath):
+        else:
+            # Purana logic (10 ya usse kam ke liye alag-alag files)
+            item_list = "\n".join([f"   • {m}" for m in items_delivered])
+            bot.send_message(
+                order_found['user_id'],
+                f"✅ ORDER DELIVERED!\n━━━━━━━━━━━━━━\n\n🆔 Order: {order_id}\n📦 Product: {order_found['product']}\n🔢 Quantity: {qty}\n\n📱 Accounts Delivered:\n{item_list}\n\nThank you for shopping at Prime Store! 🎉"
+            )
+            for filename, filepath in files_created:
                 try:
                     with open(filepath, 'rb') as f:
                         bot.send_document(
-                            ADMIN_ID,
-                            f,
-                            caption=f"📄 Delivered to @{order_found.get('username', 'N/A')}"
+                            order_found['user_id'], f,
+                            caption=f"🎁 Your Order File\n🆔 Order: {order_id}\n📦 {order_found['product']}\n📄 File: {filename}\n🕐 Time: {get_indian_time()}\n\nThank you! 🎉"
                         )
-                except:
-                    pass
+                except Exception as e:
+                    print(f"File send error: {e}")
+            
+            admin_msg = f"✅ ORDER DELIVERED\n🆔 Order: {order_id}\n👤 User: @{order_found.get('username', 'N/A')}\n📦 Product: {order_found['product']}\n🔢 Qty: {qty}\n\n📱 Delivered Accounts:\n{item_list}\n\n🕐 Time: {get_indian_time()}"
+            bot.send_message(ADMIN_ID, admin_msg)
+            
+            for filename, filepath in files_created:
+                if os.path.exists(filepath):
+                    try:
+                        with open(filepath, 'rb') as f:
+                            bot.send_document(ADMIN_ID, f, caption=f"📄 Delivered to @{order_found.get('username', 'N/A')}")
+                    except:
+                        pass
+                    os.remove(filepath)
 
     order_found['status'] = "delivered"
     order_found['delivered_at'] = get_indian_time()
     save_orders(orders)
 
-    for filename, filepath in files_created:
-        try:
-            if os.path.exists(filepath):
-                os.remove(filepath)
-        except:
-            pass
-
     try:
         bot.edit_message_reply_markup(call.message.chat.id, call.message.message_id, reply_markup=None)
     except:
         pass
-
     bot.answer_callback_query(call.id, "✅ Delivered!")
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('reject_'))
