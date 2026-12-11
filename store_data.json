@@ -2989,6 +2989,12 @@
         "price": 25,
         "stock": 0,
         "data": []
+      },
+      {
+        "name": "FK 299 pe 100 off",
+        "price": 25,
+        "stock": 0,
+        "data": []
       }
     ]
   },
