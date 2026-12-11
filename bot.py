@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+	#!/usr/bin/env python3
 import telebot
 import json
 from telebot.types import BotCommand
@@ -647,7 +647,9 @@ def admin_approve(call):
         if filename is not None:
             files_created.append((filename, filepath))
             
-        items_delivered.append(full_item.get('mobile', 'ID'))
+                # Smartly check karo: mobile, phone, user_mobile, ya phir accountId
+        display_id = full_item.get('user_mobile') or full_item.get('mobile') or full_item.get('phone') or full_item.get('accountId', 'ID')
+        items_delivered.append(display_id)
         accounts_data.append(full_item) # Bulk file ke liye poora data save karo
 
     if category_key == 'coupons':
