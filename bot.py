@@ -155,7 +155,8 @@ def create_single_order_file(order, index=1):
     product['stock'] = len(product['data'])
     save_data(data)
 
-        return filename, filepath, item_data
+	return filename, filepath, item_data
+
 # ============================================================
 # ===== MAIN MENU =====
 # ============================================================
