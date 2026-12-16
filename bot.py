@@ -139,8 +139,8 @@ def create_single_order_file(order, index=1):
     elif 'meesho' in product_lower: prefix = 'meesho'
     else: prefix = 'account'
 
-    # 🔥 SMART MOBILE EXTRACTION - naye format ke liye
-    mobile = item.get('mobile') or item.get('user_mobile') or item.get('phone')
+    # 🔥 SMART MOBILE EXTRACTION
+    mobile = item.get('user_mobile') or item.get('mobile') or item.get('phone')
     if mobile:
         identifier = str(mobile).replace('+', '').replace(' ', '')
     elif item.get('mId'):
@@ -167,6 +167,7 @@ def create_single_order_file(order, index=1):
 # ============================================================
 @bot.message_handler(commands=['start'])
 def start(message):
+    # 1. Inline Buttons (Message ke andar)
     inline_markup = telebot.types.InlineKeyboardMarkup(row_width=2)
     inline_markup.add(
         telebot.types.InlineKeyboardButton("🛒 Shop Now", callback_data="shop"),
@@ -175,6 +176,7 @@ def start(message):
         telebot.types.InlineKeyboardButton("📞 Support", callback_data="support")
     )
 
+    # 2. Reply Keyboard (Neeche wale buttons)
     reply_markup = telebot.types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
     reply_markup.add(
         telebot.types.KeyboardButton("🛒 Shop Now"),
@@ -358,6 +360,7 @@ def quantity_selected(call):
         bot.answer_callback_query(call.id, "❌ Session expired!", show_alert=True)
         return
 
+    # ✅ VANISH FIX: Purana message turant delete karo
     try:
         bot.delete_message(call.message.chat.id, call.message.message_id)
     except Exception as e:
@@ -375,6 +378,7 @@ def custom_quantity_prompt(call):
     product = selection['product']
     stock = selection['stock']
     
+    # ✅ VANISH FIX: Purana message delete karo
     try:
         bot.delete_message(call.message.chat.id, call.message.message_id)
     except Exception as e:
@@ -408,6 +412,7 @@ def process_custom_quantity(message):
         bot.reply_to(message, f"❌ Invalid! Quantity must be between 1 and {stock}.")
         return
 
+    # Custom qty wale user ka message delete karo
     try:
         bot.delete_message(message.chat.id, message.message_id)
     except:
@@ -522,6 +527,7 @@ def payment_done(call):
         bot.answer_callback_query(call.id, "✅ Already delivered!", show_alert=True)
         return
 
+    # ✅ VANISH FIX: Jab "I Have Paid" dabao toh Payment wala message delete ho jaye
     try:
         bot.delete_message(call.message.chat.id, call.message.message_id)
     except Exception as e:
@@ -627,6 +633,7 @@ def admin_approve(call):
     accounts_data = []
 
     for i in range(1, qty + 1):
+        # Yahan hum direct full item data nikaal rahe hain
         data = load_data()
         product = None
         for p in data['products'][category_key]:
@@ -638,16 +645,17 @@ def admin_approve(call):
             bot.answer_callback_query(call.id, "❌ Out of stock!", show_alert=True)
             return
             
-        full_item = product['data'][0]
+        full_item = product['data'][0] # Poora data uthaya (tokens ke saath)
         
+        # File banao (single file ke liye)
         filename, filepath, _ = create_single_order_file(order_found, i)
         if filename is not None:
             files_created.append((filename, filepath))
             
-        # 🔥 SMART MOBILE DISPLAY - naye format ke liye
-        display_id = full_item.get('mobile') or full_item.get('user_mobile') or full_item.get('phone') or full_item.get('accountId', 'ID')
-        items_delivered.append(str(display_id))
-        accounts_data.append(full_item)
+                # Smartly check karo: mobile, phone, user_mobile, ya phir accountId
+        display_id = full_item.get('user_mobile') or full_item.get('mobile') or full_item.get('phone') or full_item.get('accountId', 'ID')
+        items_delivered.append(display_id)
+        accounts_data.append(full_item) # Bulk file ke liye poora data save karo
 
     if category_key == 'coupons':
         code_list = "\n".join([f"🔑 {c}" for c in items_delivered])
@@ -659,36 +667,43 @@ def admin_approve(call):
         bot.send_message(ADMIN_ID, admin_msg)
     
     else:
+        # 🔥 NAYA LOGIC: Agar 10 se zyada hain toh ek hi file bhejo 🔥
         if qty > 10:
+            # Ek badi file banao jisme saare accounts hon
             bulk_filename = f"bulk_{order_id}.json"
             bulk_filepath = os.path.join(JSON_FILES_DIR, bulk_filename)
             
             with open(bulk_filepath, 'w') as f:
                 json.dump(accounts_data, f, indent=2)
                 
+            # Customer ko badi file bhejo
             with open(bulk_filepath, 'rb') as f:
                 bot.send_document(
                     order_found['user_id'], f,
                     caption=f"🎁 Your Order File\n🆔 Order: {order_id}\n📦 {order_found['product']}\n🔢 Quantity: {qty}\n\n(All {qty} accounts in one file)"
                 )
             
+            # Admin ko bhi badi file bhejo
             with open(bulk_filepath, 'rb') as f:
                 bot.send_document(
                     ADMIN_ID, f,
                     caption=f"📄 Delivered to @{order_found.get('username', 'N/A')} (Bulk File)"
                 )
             
+            # Temp files delete karo
             os.remove(bulk_filepath)
             for _, filepath in files_created:
                 if os.path.exists(filepath):
                     os.remove(filepath)
                     
+            # Customer ko confirmation message
             bot.send_message(
                 order_found['user_id'],
                 f"✅ ORDER DELIVERED!\n🆔 Order: {order_id}\n📦 Product: {order_found['product']}\n🔢 Quantity: {qty}\n\nAapko ek hi file me saare {qty} accounts mil gaye hain. Thank you! 🎉"
             )
 
         else:
+            # Purana logic (10 ya usse kam ke liye alag-alag files)
             item_list = "\n".join([f"   • {m}" for m in items_delivered])
             bot.send_message(
                 order_found['user_id'],
@@ -858,6 +873,7 @@ if __name__ == "__main__":
     print("🚀 Prime Store Bot Starting...")
     keep_alive()
 
+    # ✅ Set Bot Commands automatically on startup
     try:
         bot.set_my_commands([
             BotCommand("start", "🏠 Main Menu & Login"),
