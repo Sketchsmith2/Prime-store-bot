@@ -119,7 +119,7 @@ def create_single_order_file(order, index=1):
     if not product or 'data' not in product or len(product['data']) == 0:
         return None, None, None
 
-    item = product['data'][0]
+    item = product['data'][0]  # Sirf pehla account uthao
 
     if category_key == 'coupons':
         code = item.get('code', 'UNKNOWN')
@@ -139,11 +139,16 @@ def create_single_order_file(order, index=1):
     elif 'meesho' in product_lower: prefix = 'meesho'
     else: prefix = 'account'
 
-    if item.get('mobile'): identifier = str(item['mobile']).replace('+', '').replace(' ', '')
-    elif item.get('phone'): identifier = str(item['phone']).replace('+', '').replace(' ', '')
-    elif item.get('mId'): identifier = str(item['mId']).replace('=', '').replace('/', '')
-    elif item.get('accountId'): identifier = str(item['accountId']).replace('=', '').replace('/', '')
-    else: identifier = f"idx{index}"
+    # 🔥 SMART MOBILE EXTRACTION
+    mobile = item.get('user_mobile') or item.get('mobile') or item.get('phone')
+    if mobile:
+        identifier = str(mobile).replace('+', '').replace(' ', '')
+    elif item.get('mId'):
+        identifier = str(item['mId']).replace('=', '').replace('/', '')
+    elif item.get('accountId'):
+        identifier = str(item['accountId']).replace('=', '').replace('/', '')[:15]
+    else:
+        identifier = f"idx{index}"
 
     filename = f"{prefix}_{identifier}.json"
     filepath = os.path.join(JSON_FILES_DIR, filename)
@@ -151,7 +156,7 @@ def create_single_order_file(order, index=1):
     with open(filepath, 'w') as f:
         json.dump(item, f, indent=2)
 
-    product['data'].pop(0)
+    product['data'].pop(0)  # Ek hi account remove karo
     product['stock'] = len(product['data'])
     save_data(data)
 
