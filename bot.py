@@ -668,7 +668,7 @@ def admin_approve(call):
     
     else:
         # 🔥 NAYA LOGIC: Agar 10 se zyada hain toh ek hi file bhejo 🔥
-        if qty > 10:
+        if qty > 4:
             # Ek badi file banao jisme saare accounts hon
             bulk_filename = f"bulk_{order_id}.json"
             bulk_filepath = os.path.join(JSON_FILES_DIR, bulk_filename)
